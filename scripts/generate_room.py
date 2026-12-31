@@ -137,12 +137,24 @@ def get_github_data() -> tuple[list[tuple[str, str]], list[tuple[str, int]]]:
             headers=headers,
         )
         if isinstance(repos, list):
-            for r in repos:
-                if r.get("fork"):
-                    continue
-                lang = r.get("language")
-                if lang:
-                    lang_counts[lang] = lang_counts.get(lang, 0) + 1
+            own_repos = [r for r in repos if not r.get("fork")]
+            # Fetch full byte-weighted language breakdown from top 10 recently pushed repos
+            for r in own_repos[:10]:
+                lang_url = r.get("languages_url")
+                if lang_url:
+                    try:
+                        ldata = fetch_json(lang_url, headers=headers, timeout=8)
+                        if isinstance(ldata, dict):
+                            for k, v in ldata.items():
+                                lang_counts[k] = lang_counts.get(k, 0) + int(v)
+                    except Exception:
+                        lang = r.get("language")
+                        if lang:
+                            lang_counts[lang] = lang_counts.get(lang, 0) + 1
+                else:
+                    lang = r.get("language")
+                    if lang:
+                        lang_counts[lang] = lang_counts.get(lang, 0) + 1
             if not commits:
                 for r in repos[:4]:
                     name = r.get("name", "project")
